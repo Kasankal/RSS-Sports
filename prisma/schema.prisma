@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Topic {
+  id       Int       @id @default(autoincrement())
+  name     String
+  slug     String    @unique
+  feeds    Feed[]
+  articles Article[]
+}
+
+model Feed {
+  id        Int       @id @default(autoincrement())
+  title     String
+  url       String    @unique
+  topicId   Int
+  topic     Topic     @relation(fields: [topicId], references: [id])
+  fetchedAt DateTime?
+  articles  Article[]
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  username     String     @unique
+  email        String     @unique
+  passwordHash String
+  role         String     @default("reader")
+  createdAt    DateTime   @default(now())
+  sessions     Session[]
+  articles     Article[]
+  bookmarks    Bookmark[]
+  stars        Star[]
+}
+
+model Session {
+  id        String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+}
+
+model Article {
+  id          Int        @id @default(autoincrement())
+  kind        String     @default("sourced")
+  status      String     @default("published")
+  feedId      Int?
+  feed        Feed?      @relation(fields: [feedId], references: [id])
+  userId      Int?
+  user        User?      @relation(fields: [userId], references: [id])
+  topicId     Int
+  topic       Topic      @relation(fields: [topicId], references: [id])
+  externalId  String
+  title       String
+  body        String
+  url         String?
+  imageUrl    String?
+  publishedAt DateTime
+  hiddenAt    DateTime?
+  createdAt   DateTime   @default(now())
+  bookmarks   Bookmark[]
+  stars       Star[]
+
+  @@unique([feedId, externalId])
+}
+
+model Bookmark {
+  userId    Int
+  articleId Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, articleId])
+}
+
+model Star {
+  userId    Int
+  articleId Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, articleId])
+}
+
+model Fixture {
+  id          String   @id
+  sport       String
+  competition String
+  home        String
+  away        String
+  kickoff     DateTime
+  status      String
+  detail      String   @default("")
+  homeScore   String   @default("")
+  awayScore   String   @default("")
+  venue       String   @default("")
+}
+
+model Standing {
+  id          Int    @id @default(autoincrement())
+  competition String
+  position    Int
+  team        String
+  played      Int
+  won         Int
+  drawn       Int
+  lost        Int
+  goalDiff    Int
+  points      Int
+
+  @@unique([competition, team])
+}
+
+model Sync {
+  id        Int       @id
+  storiesAt DateTime?
+  boardAt   DateTime?
+}
