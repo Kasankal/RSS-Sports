@@ -1,4 +1,5 @@
 import type { Fixture } from "@prisma/client"
+import Link from "next/link"
 import { matchLabel, scoreText } from "@/components/ticker"
 import { dayKey, formatDay, formatKickoff } from "@/lib/time"
 
@@ -30,10 +31,10 @@ export function FixtureTimeline({ fixtures }: { fixtures: Fixture[] }) {
                     {fixture.status === "in" ? "LIVE" : formatKickoff(fixture.kickoff)} · {fixture.competition}
                     {fixture.status === "post" ? " · FT" : ""}
                   </p>
-                  <p className="font-display text-2xl text-chalk">
+                  <Link href={`/match/${fixture.id}`} className="block font-display text-2xl text-chalk hover:text-turf">
                     {matchLabel(fixture)}
                     {score ? <span className="ml-3 font-mono text-xl text-amber">{score}</span> : null}
-                  </p>
+                  </Link>
                   {fixture.venue ? <p className="text-sm text-muted">{fixture.venue}</p> : null}
                   {fixture.detail && fixture.status === "in" ? (
                     <p className="text-sm text-live">{fixture.detail}</p>

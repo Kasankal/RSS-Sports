@@ -1,12 +1,55 @@
+import type { Fixture } from "@prisma/client"
 import { connection } from "next/server"
 import { Suspense } from "react"
+import { AwayDigest } from "@/components/away-digest"
+import { MyTeams } from "@/components/my-teams"
 import { Rail } from "@/components/rail"
 import { StoryBand, StoryList } from "@/components/stories"
 import { Ticker } from "@/components/ticker"
-import { latestStories, loadBoardData, searchStories, storiesForTopic } from "@/lib/desk"
+import { currentUser } from "@/lib/auth"
+import { visitWindow } from "@/lib/away"
+import {
+  countsSince,
+  fixtureHasTeam,
+  latestStories,
+  loadBoardData,
+  searchStories,
+  storiesAboutTeams,
+  storiesForTopic,
+  storiesSince,
+} from "@/lib/desk"
+import { leaders, weekStart } from "@/lib/league"
+import type { TeamRef } from "@/lib/teams"
+import { prisma } from "@/lib/prisma"
 
 function Loading() {
   return <p className="mx-auto max-w-[1600px] px-4 py-10 text-muted">Pulling the line…</p>
+}
+
+async function awaySummary(userId: number, since: Date, fixtures: Fixture[], teams: TeamRef[]) {
+  const [counts, stories, settled] = await Promise.all([
+    countsSince(since),
+    storiesSince(since, 4),
+    prisma.prediction.aggregate({
+      where: { userId, scoredAt: { gt: since } },
+      _sum: { points: true },
+      _count: { _all: true },
+    }),
+  ])
+  const finished = fixtures
+    .filter((fixture) => fixture.status === "post" && fixture.kickoff >= since)
+    .sort((a, b) => b.kickoff.getTime() - a.kickoff.getTime())
+  const mine = finished.filter((fixture) => fixtureHasTeam(fixture, teams))
+  const rest = finished.filter((fixture) => !fixtureHasTeam(fixture, teams))
+  return {
+    since,
+    results: [...mine, ...rest].slice(0, 8),
+    followedIds: new Set(mine.map((fixture) => fixture.id)),
+    counts,
+    stories,
+    points: settled._sum.points ?? 0,
+    picks: settled._count._all,
+  }
 }
 
 async function HomeBoard({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -16,6 +59,15 @@ async function HomeBoard({ searchParams }: { searchParams: Promise<{ q?: string 
   const { topics, fixtures, standings } = await loadBoardData()
   const latest = await latestStories(8)
   const results = query ? await searchStories(query) : []
+  const user = query ? null : await currentUser()
+  const teams = user
+    ? await prisma.follow.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } })
+    : []
+  const teamFixtures = fixtures.filter((fixture) => fixtureHasTeam(fixture, teams)).slice(0, 6)
+  const teamStories = await storiesAboutTeams(teams, 6)
+  const since = user ? await visitWindow(user.id) : null
+  const away = user && since ? await awaySummary(user.id, since, fixtures, teams) : null
+  const weekLeaders = await leaders(weekStart(), 5)
   const sections = query
     ? []
     : (
@@ -46,7 +98,18 @@ async function HomeBoard({ searchParams }: { searchParams: Promise<{ q?: string 
             <div className="mt-6">
               <StoryList stories={results} />
             </div>
-          ) : sections.length === 0 ? (
+          ) : null}
+          {away ? (
+            <div className="mt-6">
+              <AwayDigest {...away} />
+            </div>
+          ) : null}
+          {!query && user ? (
+            <div className="mt-6">
+              <MyTeams teams={teams} fixtures={teamFixtures} stories={teamStories} />
+            </div>
+          ) : null}
+          {query ? null : sections.length === 0 ? (
             <p className="mt-6 text-muted">Nothing on the line yet. Use Update line in the rail.</p>
           ) : (
             <div className="mt-6 flex flex-col gap-8">
@@ -61,7 +124,7 @@ async function HomeBoard({ searchParams }: { searchParams: Promise<{ q?: string 
             </div>
           )}
         </div>
-        <Rail fixtures={fixtures} standings={standings} latest={latest} />
+        <Rail fixtures={fixtures} standings={standings} latest={latest} leaders={weekLeaders} />
       </div>
     </>
   )

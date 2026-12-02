@@ -12,6 +12,7 @@ const LINKS = [
   ...SPORTS.map((sport) => ({ href: `/sport/${sport.slug}`, label: sport.name })),
   { href: "/fixtures", label: "Fixtures" },
   { href: "/table", label: "Table" },
+  { href: "/league", label: "League" },
 ]
 
 function active(path: string, href: string): boolean {

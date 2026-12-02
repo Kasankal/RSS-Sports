@@ -115,6 +115,16 @@ export function StoryGrid({ stories }: { stories: Story[] }) {
   )
 }
 
+export function StoryTiles({ stories }: { stories: Story[] }) {
+  return (
+    <div className="grid gap-3 md:grid-cols-2">
+      {stories.map((story) => (
+        <Minor key={story.id} story={story} />
+      ))}
+    </div>
+  )
+}
+
 export function StoryList({ stories }: { stories: Story[] }) {
   if (stories.length === 0) {
     return <p className="text-muted">No stories match that search.</p>

@@ -22,7 +22,7 @@ export function Ticker({ fixtures }: { fixtures: Fixture[] }) {
           return (
             <Link
               key={fixture.id}
-              href="/fixtures"
+              href={`/match/${fixture.id}`}
               className="flex shrink-0 items-center gap-2 border border-line bg-pitch px-3 py-1 text-sm text-chalk"
             >
               {fixture.status === "in" ? (

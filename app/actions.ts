@@ -6,6 +6,7 @@ import { canWrite, currentUser, ensureAdmin, loginAccount, logoutAccount, regist
 import { httpUrl, saveOriginal, storeImage } from "@/lib/posts"
 import { prisma } from "@/lib/prisma"
 import { refreshAll, refreshFeed } from "@/lib/refresh"
+import { isTeamSport } from "@/lib/teams"
 
 export type FormState = { error: string }
 
@@ -101,6 +102,57 @@ export async function toggleMark(formData: FormData): Promise<void> {
   }
   revalidatePath(`/article/${articleId}`)
   revalidatePath("/profile")
+}
+
+export async function toggleFollow(formData: FormData): Promise<void> {
+  const user = await requireUser()
+  const sport = String(formData.get("sport") ?? "")
+  const team = String(formData.get("team") ?? "").trim()
+  if (!isTeamSport(sport) || !team || team.length > 80) return
+  const key = { userId_sport_team: { userId: user.id, sport, team } }
+  const existing = await prisma.follow.findUnique({ where: key })
+  if (existing) await prisma.follow.delete({ where: key })
+  else await prisma.follow.create({ data: { userId: user.id, sport, team } })
+  revalidatePath("/")
+  revalidatePath("/profile")
+  revalidatePath("/match/[id]", "page")
+}
+
+export async function savePrediction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await currentUser()
+  if (!user) return { error: "Log in to make a prediction." }
+  const fixtureId = String(formData.get("fixture_id") ?? "")
+  const fixture = await prisma.fixture.findUnique({ where: { id: fixtureId } })
+  if (!fixture || !isTeamSport(fixture.sport) || !fixture.away) return { error: "That match is not open for predictions." }
+  if (fixture.status !== "pre" || fixture.kickoff.getTime() <= Date.now()) {
+    return { error: "Predictions closed at kickoff." }
+  }
+  let pick: { homeGoals: number | null; awayGoals: number | null; winner: string | null }
+  if (fixture.sport === "football") {
+    const home = String(formData.get("home_goals") ?? "").trim()
+    const away = String(formData.get("away_goals") ?? "").trim()
+    if (!/^\d{1,2}$/.test(home) || !/^\d{1,2}$/.test(away)) return { error: "Enter a score for both teams, 0 to 99." }
+    pick = { homeGoals: Number(home), awayGoals: Number(away), winner: null }
+  } else {
+    const winner = String(formData.get("winner") ?? "")
+    if (winner !== "home" && winner !== "away") return { error: "Pick a winner." }
+    pick = { homeGoals: null, awayGoals: null, winner }
+  }
+  const snapshot = { sport: fixture.sport, home: fixture.home, away: fixture.away, kickoff: fixture.kickoff }
+  await prisma.prediction.upsert({
+    where: { userId_fixtureId: { userId: user.id, fixtureId: fixture.id } },
+    update: { ...snapshot, ...pick },
+    create: { userId: user.id, fixtureId: fixture.id, ...snapshot, ...pick },
+  })
+  revalidatePath(`/match/${fixture.id}`)
+  revalidatePath("/league")
+  return { error: "" }
+}
+
+export async function dismissAway(): Promise<void> {
+  const user = await requireUser()
+  await prisma.user.update({ where: { id: user.id }, data: { awaySince: null } })
+  revalidatePath("/")
 }
 
 async function requireAdmin() {

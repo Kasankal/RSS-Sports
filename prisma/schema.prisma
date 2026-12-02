@@ -36,6 +36,39 @@ model User {
   articles     Article[]
   bookmarks    Bookmark[]
   stars        Star[]
+  follows      Follow[]
+  predictions  Prediction[]
+  seenAt       DateTime?
+  awaySince    DateTime?
+}
+
+model Prediction {
+  userId    Int
+  fixtureId String
+  sport     String
+  home      String
+  away      String
+  kickoff   DateTime
+  homeGoals Int?
+  awayGoals Int?
+  winner    String?
+  points    Int?
+  scoredAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, fixtureId])
+}
+
+model Follow {
+  userId    Int
+  sport     String
+  team      String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, sport, team])
 }
 
 model Session {

@@ -1,4 +1,5 @@
 import { loadFixtures, loadStandings } from "@/lib/board"
+import { scorePredictions } from "@/lib/league"
 import { prisma } from "@/lib/prisma"
 import { loadFeed } from "@/lib/rss"
 import { SPORTS } from "@/lib/sports"
@@ -89,6 +90,7 @@ async function refreshBoard(): Promise<void> {
       prisma.fixture.deleteMany(),
       prisma.fixture.createMany({ data: fixtures }),
     ])
+    await scorePredictions(await prisma.fixture.findMany({ where: { status: "post" } }))
   }
   if (standings.length > 0) {
     await prisma.$transaction([

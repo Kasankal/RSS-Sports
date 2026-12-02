@@ -4,6 +4,7 @@ import { refreshLine } from "@/app/actions"
 import { RefreshButton } from "@/components/refresh-button"
 import { matchLabel, scoreText } from "@/components/ticker"
 import type { Story } from "@/lib/desk"
+import type { Leader } from "@/lib/league"
 import { formatKickoff } from "@/lib/time"
 
 function mixUpcoming(fixtures: Fixture[]): Fixture[] {
@@ -23,10 +24,12 @@ export function Rail({
   fixtures,
   standings,
   latest,
+  leaders,
 }: {
   fixtures: Fixture[]
   standings: Standing[]
   latest: Story[]
+  leaders: Leader[]
 }) {
   const upcoming = mixUpcoming(fixtures)
   const table = standings.slice(0, 6)
@@ -51,10 +54,10 @@ export function Rail({
                   <p className="font-mono text-xs text-amber">
                     {fixture.status === "in" ? "LIVE" : formatKickoff(fixture.kickoff)} · {fixture.competition}
                   </p>
-                  <p className="text-chalk">
+                  <Link href={`/match/${fixture.id}`} className="text-chalk hover:text-turf">
                     {matchLabel(fixture)}
                     {score ? <span className="ml-2 font-mono text-amber">{score}</span> : null}
-                  </p>
+                  </Link>
                 </li>
               )
             })}
@@ -80,6 +83,28 @@ export function Rail({
         </table>
         <Link href="/table" className="mt-3 inline-block text-sm text-turf">
           Full table
+        </Link>
+      </section>
+
+      <section className="border border-line bg-panel p-4">
+        <h2 className="font-display text-2xl tracking-wide text-chalk">Predictions this week</h2>
+        {leaders.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No points yet. Pick a score on any match page.</p>
+        ) : (
+          <table className="mt-3 w-full text-sm">
+            <tbody>
+              {leaders.map((row, index) => (
+                <tr key={row.userId} className="border-t border-line">
+                  <td className="py-1 pr-2 font-mono text-muted">{index + 1}</td>
+                  <td className="py-1 text-chalk">{row.username}</td>
+                  <td className="py-1 text-right font-mono text-amber">{row.points}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <Link href="/league" className="mt-3 inline-block text-sm text-turf">
+          Full league
         </Link>
       </section>
 

@@ -3,8 +3,11 @@ import Link from "next/link"
 import { connection } from "next/server"
 import { Suspense } from "react"
 import { DeleteStory } from "@/components/delete-story"
+import { FollowButton } from "@/components/follow-button"
 import { requireUser } from "@/lib/auth"
+import { teamChoices } from "@/lib/desk"
 import { prisma } from "@/lib/prisma"
+import { sportLabel, teamKey } from "@/lib/teams"
 import { formatDay } from "@/lib/time"
 
 export const metadata: Metadata = { title: "Profile" }
@@ -37,7 +40,7 @@ function Pile({
 async function ProfilePanel() {
   await connection()
   const user = await requireUser()
-  const [bookmarks, stars, mine] = await Promise.all([
+  const [bookmarks, stars, mine, follows, choices] = await Promise.all([
     prisma.bookmark.findMany({
       where: { userId: user.id, article: { hiddenAt: null, status: "published" } },
       orderBy: { createdAt: "desc" },
@@ -52,7 +55,19 @@ async function ProfilePanel() {
       where: { userId: user.id, hiddenAt: null },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.follow.findMany({ where: { userId: user.id } }),
+    teamChoices(),
   ])
+  const followed = new Set(follows.map((follow) => teamKey(follow)))
+  const groups = choices.map((group) => ({
+    ...group,
+    teams: [
+      ...new Set([
+        ...group.teams,
+        ...follows.filter((follow) => follow.sport === group.sport).map((follow) => follow.team),
+      ]),
+    ].sort((a, b) => a.localeCompare(b)),
+  }))
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-6">
@@ -61,6 +76,32 @@ async function ProfilePanel() {
       <p className="mt-2 text-muted">
         {user.email} · {user.role}
       </p>
+
+      <h2 id="teams" className="mt-8 font-display text-3xl text-chalk">
+        Your teams
+      </h2>
+      <p className="text-sm text-muted">
+        Followed teams lead your home page with their games and stories. Tap a team to follow or unfollow.
+      </p>
+      {groups.map((group) => (
+        <div key={group.sport} className="mt-4">
+          <h3 className="font-mono text-xs tracking-[0.2em] text-turf uppercase">{sportLabel(group.sport)}</h3>
+          {group.teams.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">No teams on the board yet.</p>
+          ) : (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {group.teams.map((team) => (
+                <FollowButton
+                  key={team}
+                  sport={group.sport}
+                  team={team}
+                  following={followed.has(teamKey({ sport: group.sport, team }))}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
 
       <h2 className="mt-8 font-display text-3xl text-chalk">Bookmarks</h2>
       <Pile
